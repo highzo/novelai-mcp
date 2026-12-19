@@ -1,0 +1,32 @@
+{
+  "name": "novelai-mcp",
+  "version": "1.0.0",
+  "description": "Zero-dependency MCP server for NovelAI (story.highzo.top): plan and write Chinese long-form novels, read the library, run the de-AI-style (去 AI 味) engine, and browse multilingual entry points.",
+  "type": "module",
+  "bin": {
+    "novelai-mcp": "./server.mjs"
+  },
+  "files": [
+    "server.mjs",
+    "README.md"
+  ],
+  "scripts": {
+    "start": "node server.mjs",
+    "selftest": "node server.mjs --selftest",
+    "http": "node server.mjs --http 3030"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "novel",
+    "ai-writing",
+    "chinese",
+    "de-ai",
+    "geo",
+    "seo"
+  ],
+  "license": "MIT"
+}

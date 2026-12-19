@@ -1,0 +1,9 @@
+node_modules/
+.DS_Store
+*.log
+.env
+.env.*
+# never commit local credentials
+*.token
+.novelai-mcp-token.json
+serverkeys.json

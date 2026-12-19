@@ -1,0 +1,12 @@
+{
+  "servers": {
+    "novelai": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["/absolute/path/to/novelai/mcp/server.mjs"],
+      "env": {
+        "NOVELAI_BASE": "https://story.highzo.top"
+      }
+    }
+  }
+}

@@ -107,6 +107,18 @@ Full playbook: [`docs/GEO-SEO.en.md`](./docs/GEO-SEO.en.md) · language internal
 
 ---
 
+## Coins, paid chapters & moderation (phase 4)
+
+No real payment gateway — only an in-site coin economy. Full endpoints: [`docs/API.md`](./docs/API.md) §5.
+
+- **Coins**: 100 welcome bonus on first wallet access; +10 per daily check-in; one-time redeem codes `NVL-XXXX-XXXX` issued from the admin console.
+- **Paid chapters**: authors price a chapter 0–999 coins (0 = free). Readers unlock a chapter once (permanent) or subscribe to VIP (30 coins / 30 days) for every paid chapter. Authors keep **70%** of unlocks and **90%** of tips (1–5000); VIP fees go to the platform.
+- **Licenses**: per-book `arr` / `cc-by-nc` / `cc-by` / `cc0`, surfaced on book pages, the public API, SSR and the `License:` line of `/llms-full.txt`.
+- **Paywall**: locked chapters only ever expose a short `preview` — in `/api/novels/{id}`, `/api/novels/{id}/chapters/{idx}`, the public API, SSR book/chapter pages, and JSON-LD (`isAccessibleForFree:false`).
+- **Moderation**: report a book / chapter / comment / author; the admin console (header `X-Admin-Key`, key in server `data/admin.key`) shows overview stats, resolves reports (dismiss / warn / takedown / restore / delete comment / delete book / ban author), bans users (their public books are taken down automatically), generates redeem codes, and keeps an audit log.
+
+---
+
 ## Use it without MCP
 
 ```bash

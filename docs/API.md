@@ -145,7 +145,7 @@ Base：`https://story.highzo.top`（自建部署换成自己的域名）。
 | --- | --- | --- |
 | GET | `/api/mine` | 我的书 `{novels:[…]}`（不含正文） |
 | POST | `/api/novels` | 建书：`{title*, titleEn?, blurb?, blurbEn?, genre?, tags?, cover?, chapters?, bible?, beats?, targetWords?, targetChapters?, demo?}` → `{novel}` |
-| PATCH | `/api/novels/{id}` | 改元信息：`title/titleEn/blurb/blurbEn/genre/tags/cover/published/finished` → `{novel}` |
+| PATCH | `/api/novels/{id}` | 改元信息：`title/titleEn/blurb/blurbEn/genre/tags/cover/published/finished/license` → `{novel}` |
 | DELETE | `/api/novels/{id}` | 删除 → `{ok:true}`，非本人 404 |
 | POST | `/api/novels/{id}/chapters` | 新增章 `{title, body}` |
 | PUT | `/api/novels/{id}/chapters/{idx}` | 保存某章（覆盖） |
@@ -155,12 +155,123 @@ Base：`https://story.highzo.top`（自建部署换成自己的域名）。
 | POST | `/api/novels/{id}/read` | 记阅读进度 |
 | POST | `/api/novels/{id}/comments` | 发评论 `{text}` |
 
+### 多语言正文翻译（需正式账号 token，且只能翻自己的书）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/novels/{id}/translate` | 入参 `{lang}`（`en/ja/es/de/fr/pt/ru`），返回 `{job}`；同书同语种已有运行中任务直接复用 |
+| GET | `/api/translate/job/{id}` | `{job}`：`state ∈ running\|done\|stopped\|error`，带 `done/total/percent/remainingSec` |
+| POST | `/api/translate/stop/{id}` | 停止任务，**已译章节保留**（每译完一章即落盘） |
+
+译本存放在作品 `translations.{lang}`（`title/blurb/chapters[]`），**原著字段不动**；`GET /api/novels/{id}?full=1` 会返回 `translations` 概况与 `translationTargets`。
+公开 API `GET /api/public/books/{id}?lang=en` 返回译文标题/简介/章节正文（无译文回退原文），并带 `translations`（各语种已译章数/更新时间）。
+
 `cover` 支持渐变代号 `#a|#b|首字` 或 `/covers/cv_xxx.jpg`。
 `POST /api/upload/cover`（需正式账号，multipart）：上传封面，大小上限 **102400 字节**。
 
+### 作者与读者（第三阶段）
+
+作者系统：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/authors/{key}` | 作者主页：`{author, works, following, isSelf}`；`author` 含 `followers/works/words/reads/likes/ratingAvg` |
+| POST | `/api/authors/{key}/follow` | 关注/取关（不能关注自己）→ `{following, followers}`；首次关注后旧章节不算「新」 |
+| GET | `/api/me/following` | 我关注的作者（带各自最近更新 `latest`） |
+| GET | `/api/me/feed` | 关注动态 `{items, total, unread, seenAt}`；每条带 `unread` |
+| POST | `/api/me/feed/seen` | 把动态标为已读 → `{ok, seenAt}` |
+
+读者系统：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/novels/{id}/rating` | 打分 `{score:1..5}` → `{rating:{average,count,mine}, ratingAvg, ratingCount, myRating}`；不能给自己作品打分 |
+| POST | `/api/novels/{id}/comments` | 发评论 `{text, replyOf?}` → `{comment}`（含 `avatar/liked/mine`） |
+| POST | `/api/novels/{id}/comments/{cid}/like` | 评论点赞/取消 → `{liked, likes}` |
+| DELETE | `/api/novels/{id}/comments/{cid}` | 删除评论（评论作者或书作者） |
+| GET | `/api/me/history` | 阅读历史（按最近阅读倒序）：`{items:[{novelId,title,chapterNo,chapterTitle,readAt,…}]}` |
+| GET | `/api/me/bookshelf` | 我的书架（收藏，按收藏时间倒序）：`{items:[…novel view + collectedAt]}` |
+
+- 书籍视图（`/api/novels/{id}` 及列表）新增 `authorKey`、`ratingAvg`、`ratingCount`、`myRating`、`following`。
+- 公开 API `GET /api/public/books/{id}` 新增 `rating:{average,count}`，`author.followers`；`/api/public/authors/{id}` 新增 `followers`。
+- 作者页 `/author/{key}` 与作品页 `/book/{id}` 的 SSR/JSON-LD 已输出评分（`aggregateRating`）与粉丝数。
+
 ---
 
-## 5. 偏好与模型
+## 5. 书币、付费章节与内容治理（第四阶段）
+
+系统内「书币」为站内虚拟点数，**未接真实支付通道**：只能通过见面礼、签到、兑换码获得；没有提现。
+
+### 经济规则
+
+| 项 | 规则 |
+| --- | --- |
+| 新用户见面礼 | 100 书币（首次查钱包时自动记一笔 `welcome`） |
+| 每日签到 | +10 书币（每天一次） |
+| 兑换码 | 后台生成 `NVL-XXXX-XXXX`，一次性使用，面额由管理员定 |
+| 会员（VIP） | 30 书币 / 30 天；会员期内全站付费章节畅读；到期按剩余时间续 30 天 |
+| 章节解锁 | 作者定价 0–999 书币/章（0 = 免费）；读者单章解锁一次性买断、永久有效；**作者得 70%**（向下取整） |
+| 打赏 | 1–5000 书币；**作者得 90%**（向下取整）；不能给自己打赏 |
+| 会员费 | 归平台，不入作者账 |
+
+### 钱包与支付
+
+| 方法 | 路径 | 入参 | 返回 |
+| --- | --- | --- | --- |
+| GET | `/api/wallet` | — | `{coins, earned, spent, vipUntil, isVip, vip:{price:30, days:30}, checkin:{available, reward:10, today}, txs:[…最近 30 条]}` |
+| POST | `/api/wallet/checkin` | — | 钱包视图 + `{got, already}`；当日重复签到 `already:true, got:0` |
+| POST | `/api/wallet/redeem` | `{code}` | 钱包视图 + `{redeemed}`；不存在 → 404，已用 → 409 |
+| POST | `/api/vip/subscribe` | — | 钱包视图 + `{subscribed:true}`；余额不足 → 402 `{error, code:"insufficient_coins", need:30}` |
+| POST | `/api/novels/{id}/chapters/{idx}/unlock` | — | `{ok, charged, coins, authorShare}`；已解锁 / 是作者本人 / 会员期内 `charged:0`；余额不足 → 402 `{code:"insufficient_coins", need, coins}` |
+| POST | `/api/novels/{id}/tip` | `{amount}` | `{ok, coins, authorShare, tips, tipCount}`；金额越界/自赏 → 400；余额不足 → 402 |
+| PATCH | `/api/novels/{id}/chapters/{idx}/price` | `{price}`（0–999） | `{ok, price, chapter, paidChapters}`；仅作者本人 |
+
+`txs` 每条：`{id, kind, direction:"in"|"out", amount, note, novelId?, chapterId?, at, …}`，`kind ∈ welcome | checkin | redeem | vip | unlock | tip | unlock_income | tip_income`。
+`GET /api/stats` 新增 `coins / earned / isVip / vipUntil`。
+
+### 授权协议与付费章节可见性
+
+- `license` 取值：`arr`（保留所有权利，默认）/ `cc-by-nc` / `cc-by` / `cc0`，在 `PATCH /api/novels/{id}` 设置。
+- 书籍视图新增：`license、paidChapters、freeToRead、tips、tipCount、unlocks、takenDown`；章节项新增 `price、locked`。**未解锁付费章在 `view` 里不带 `body`**，只有 `full=1` 的作者本人能拿到正文。
+- `GET /api/novels/{id}/chapters/{idx}` 命中未解锁付费章时返回：
+  `{chapter:{id,title,price,locked:true,preview,words,updatedAt}, locked:true, price}`，**无 body**。
+- 公开 API：`GET /api/public/books/{id}` 返回 `{book, license:{id,name,note}}`，`book` 新增 `freeToRead、paidChapters、license、tips、tipCount`；`/chapters` 每项含 `price、free、locked`；`/chapters/{n}` 未解锁时只给 `preview`、无 `body`，响应带 `Cache-Control: no-store`（是否解锁与请求者 token 有关）。
+- SSR 书籍页对未解锁付费章只输出试读卡片；章节页只输出试读框；JSON-LD 付费章 `isAccessibleForFree:false`，只有全书免费才给 `offers`；`/llms-full.txt` 付费章标 `[paid]`，每本列出 `License:`。
+
+### 举报
+
+| 方法 | 路径 | 入参 | 说明 |
+| --- | --- | --- | --- |
+| POST | `/api/novels/{id}/report` | `{targetType:"novel" \| "chapter" \| "comment" \| "author", commentId?, chapterIndex?, reason, detail?}` | 登录后可提交；同人对同一目标未处理举报自动去重；不能举报自己的作品/评论 → 400 |
+
+`reason ∈ spam | abuse | plagiarism | illegal | adult | other`。
+
+### 管理后台（需 `X-Admin-Key` 请求头）
+
+管理密钥优先取环境变量 `ADMIN_KEY`，否则读取 `data/admin.key`（不存在时自动生成 48 位十六进制并写入，权限 0600）。无密钥/密钥错误 → `403 {code:"admin_required"}`。
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/admin/session` | 校验密钥 `{ok, service:"novelai-admin", time}` |
+| GET | `/api/admin/overview` | `{users, novels, reports, economy, generatedAt}` |
+| GET | `/api/admin/reports?status=open \| all \| done` | 举报队列（带 `novel/comment/authorUser` 摘要） |
+| POST | `/api/admin/reports/{id}/resolve` | `{action, note}`；`action ∈ dismiss \| warn_author \| takedown \| restore \| delete_novel \| delete_comment \| ban_author`；已处理 → 409 |
+| GET | `/api/admin/users?q=` | 用户列表（`banned/banReason/vipUntil/books/publicBooks/coins/earned`） |
+| POST | `/api/admin/users/{id}/ban` | `{banned, reason}`；封禁会连带下架其全部公开作品；**解封不自动恢复** |
+| GET | `/api/admin/novels?q=` | 作品列表（含 `published/takenDown/paidChapters/tips/unlocks/openReports`） |
+| POST | `/api/admin/novels/{id}/takedown` | `{on, note}`；下架后公开页/公开接口/SSR 立即 404，作者仍可见并带 `takenDownNote` |
+| GET | `/api/admin/codes` | 兑换码列表（含 `usedBy/usedAt`） |
+| POST | `/api/admin/codes` | `{count:1..50, coins}` → 生成兑换码 `{codes:[{code, coins,…}]}` |
+| GET | `/api/admin/audit?limit=` | 操作审计 `{items:[{id, action, targetType, targetId, detail, at}], total}`（保留最近 1000 条） |
+
+被举报/下架/封禁相关规则：
+- `target.takedown` 判定：`Published && !TakenDown` 才算公开（书城、公开页、公开 API、sitemap、llms 全部过滤）。
+- 封禁账号：调用 `authed/writer` 接口与登录均返回 `403 {code:"banned"}`；其 token 在公开接口里视同未登录。
+- 下架期间作者本人 `GET /api/novels/{id}` 仍可打开并看到 `takenDown:true` 与 `takenDownNote`。
+
+---
+
+## 6. 偏好与模型
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
@@ -176,14 +287,14 @@ Base：`https://story.highzo.top`（自建部署换成自己的域名）。
 
 ---
 
-## 6. 站点页面（SSR，给爬虫与分享）
+## 7. 站点页面（SSR，给爬虫与分享）
 
 `/welcome`、`/library`、`/book/{id}`、`/free-ai-novel-writer`、`/terms`、`/privacy`、`/robots.txt`、`/sitemap.xml`、`/llms.txt`、`/indexnow-key.txt`，以及两个验证文件。
 全部支持 `?lang=zh|en|es|de|fr|ja|pt|ru`。详见 [`GEO-SEO.md`](./GEO-SEO.md)。
 
 ---
 
-## 7. curl 最小闭环
+## 8. curl 最小闭环
 
 ```bash
 B=https://story.highzo.top

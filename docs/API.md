@@ -271,6 +271,36 @@ Base：`https://story.highzo.top`（自建部署换成自己的域名）。
 
 ---
 
+## 5B. 创作透明度、质量与数据一致性（第二轮）
+
+### 统一公开统计
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/public/stats` | 公开统计 `{publicBooks, chapters, words, featured, ongoing, finished, paidBooks, byLanguage, generatedAt}`；首页、图书馆、公开 API 均使用同一 `isPublicNovel = Published && !TakenDown` 口径 |
+
+### 创作方式与语言分层
+
+- 每本书有独立永久 `id`（如 `n_e28e1a6f75e9232c`）；不同作者允许同名作品；`creationMode ∈ ai \| ai-assisted \| human \| ai-agent`（默认 `ai-assisted`，演示书 `ai`）如实标注创作方式，公开书页与公开 API 展示 `creationMode/creationLabel`，不把 AI 作品伪装成人工原创。
+- `originalLang` 是原著语言（默认 `zh`），与 `translations`（各语种独立译文）分离；译文永不覆盖原著。
+- `PATCH /api/novels/{id}` 新增可改字段 `creationMode`、`originalLang`、`license`、`featured`。
+- 书籍视图与公开书籍（`GET /api/public/books/{id}`）新增 `creationMode`、`creationLabel`、`originalLang`、`grade`；单本公开详情另带 `related`（同分类/同作者的相关作品推荐）。
+
+### 作品质量等级与完整性检查
+
+- `grade` 由章节数据自动推导：`draft`（草稿：仅标题/创意）→ `preview`（预览：有简介与第一章）→ `serial`（连载：≥2 章且达标字数）→ `finished`（完结：作者手标或达目标章数）→ `featured`（精品：编辑/作者确认）。仅作标签，不阻断发布。
+- `POST /api/novels/{id}/quality-check`（作者本人）运行 7 项完整性检查并落盘得分，`GET /api/novels/{id}/quality` 读取报告，返回 `{report:{score, grade, items:[7 项], advice, checkedAt}}`。
+  七项：明确主线、人物前后一致、章节不重复、情节逻辑、无意义重复文本、章节推动故事、结局呼应前文。纯算法检查（不调用模型、不强制限制），只给作者可操作的改进建议。
+
+### 管理端查重与合并（需 `X-Admin-Key`）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/admin/duplicates` | `{totalBooks, publicBooks, groups:[同名分组], thin:[薄内容公开作品]}`；薄内容 = 公开且仅 1 章、不足 500 字 |
+| POST | `/api/admin/novels/merge` | `{from, to}`；仅允许「同作者或同名」两本合并：把 `from` 章节追加到 `to`（按标题+字数去重）、迁移点赞/收藏/阅读/打赏/解锁、删除 `from`、写审计 `admin.merge_novels`；跨作者且不同名 → 400 |
+
+---
+
 ## 6. 偏好与模型
 
 | 方法 | 路径 | 说明 |

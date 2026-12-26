@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "aihumanstory": {
+      "command": "node",
+      "args": [
+        "/absolute/path/to/aihumanstory/mcp/server.mjs"
+      ],
+      "env": {
+        "AIHUMANSTORY_BASE": "https://story.highzo.top"
+      }
+    }
+  }
+}

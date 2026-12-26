@@ -301,6 +301,51 @@ Base：`https://story.highzo.top`（自建部署换成自己的域名）。
 
 ---
 
+## 5C. 第三轮：开放内容 API、OpenAPI、Feed 与监控（P4/P7/P9）
+
+### 公开只读 API（无需登录，统一 JSON，有 ETag 与轻量限流）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/public/site` | 站点元信息、统一统计、语言、API/OpenAPI/Feed/Sitemap 入口 |
+| GET | `/api/public/search?q=` | 统一搜索入口；与 `/api/public/books` 共用筛选/排序/分页（`q/genre/status/language/sort/page/limit/lang`） |
+| GET | `/api/public/books` | 公开作品列表（分页、关键词、分类、语言、状态、`sort=updated\|new\|hot\|words\|reads`） |
+| GET | `/api/public/books/{id}` | 单本元数据 + `related` 相关推荐 |
+| GET | `/api/public/books/{id}/chapters` | 章节目录（含 `price/free/locked`） |
+| GET | `/api/public/books/{id}/chapters/{n}` | 章节正文；未解锁付费章仅 `preview`，响应 `no-store` |
+| GET | `/api/public/authors/{id}` | 作者信息与公开作品 |
+| GET | `/api/public/genres` | 分类与公开作品数 |
+| GET | `/api/public/stats` | 统一公开统计 |
+
+- 只暴露 `Published && !TakenDown` 的作品；不返回草稿、用户隐私、密码哈希与任何密钥。
+- 响应头含 `ETag`、`Cache-Control: public, max-age=120`；按 IP 限流（普通 300/min，已声明爬虫 1200/min），超限 `429` + `Retry-After`。
+- `GET /openapi.json`：OpenAPI 3.1 机器可读文档（公开读接口 + 标注 Bearer 鉴权的写作接口；无任何管理员接口）。
+
+### 订阅源（RSS / Atom / JSON Feed）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/feed.xml` | 全站最近更新公开作品（RSS 2.0，最多 50 条） |
+| GET | `/atom.xml` | 同上（Atom 1.0） |
+| GET | `/feed.json` | 同上（JSON Feed 1.1） |
+| GET | `/author/{id}/feed.xml` | 单作者作品 RSS |
+| GET | `/genres/{genre}/feed.xml` | 单分类作品 RSS |
+
+### Sitemap 与 robots 分层
+
+- `/sitemap.xml`（别名 `/sitemap-index.xml`）→ `/sitemap-{pages,books,chapters,authors,genres}.xml`；自动随数据更新，草稿/下架作品自动排除。
+- 作品页/章节页的 hreflang 与 sitemap 条目只声明**真实有译文正文**的语言（`zh` + 有效译文），不再为无译文作品生成虚假英文页。
+- `/robots.txt` 分开设置：`Googlebot / Bingbot / Baiduspider / YisouSpider / Bytespider / OAI-SearchBot / ChatGPT-User / PerplexityBot / Perplexity-User / Claude-SearchBot / Claude-User / Applebot` 允许抓取索引引用；
+  `GPTBot / Google-Extended / CCBot / anthropic-ai / ClaudeBot / Applebot-Extended / meta-externalagent / Amazonbot / Diffbot` 等模型训练抓取按内容授权策略 `Disallow: /`。
+
+### 监控（需 `X-Admin-Key`）
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/admin/monitor` | `{stats, recent}`：`total / searchEngine / aiSearch / aiAgent / human / notFound / publicAPI / byLang / byPath / byStatus` 分开统计，`recent` 为最近 60 条访问（分类、UA、路径、状态码、语言、耗时） |
+
+---
+
 ## 6. 偏好与模型
 
 | 方法 | 路径 | 说明 |

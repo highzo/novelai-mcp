@@ -1,4 +1,4 @@
-# NovelAI · KI-Roman-Skill + MCP
+# aihumanstory · KI-Roman-Skill + MCP
 
 Ein **Agent-Skill** und **MCP-Server** für das Schreiben langer chinesischer Romane auf **story.highzo.top**.
 Kostenlos schreiben, kostenlos lesen – kein Vertrag, keine Exklusivität, keine Paywall.

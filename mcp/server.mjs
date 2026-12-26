@@ -1,15 +1,19 @@
 #!/usr/bin/env node
 /**
- * novelai-mcp — zero-dependency MCP server for story.highzo.top
+ * aihumanstory-mcp — zero-dependency MCP server for aihumanstory (story.highzo.top)
  *
  * Transport : stdio (newline-delimited JSON-RPC 2.0)   [default]
  *             http  (POST /mcp)                        [--http <port>]
  * Runtime   : Node.js >= 18 (global fetch), no npm install needed.
  *
- * Env:
- *   NOVELAI_BASE        default https://story.highzo.top
- *   NOVELAI_TOKEN       writer account token (optional; or use auth_login / auth_register)
- *   NOVELAI_TOKEN_FILE  default ~/.novelai-mcp-token.json
+ * Permissions: read tools are public and need no credentials. Write tools require a
+ * writer account token and can only modify that account's own books. Admin endpoints
+ * are never exposed to MCP.
+ *
+ * Env (new names take precedence; legacy NOVELAI_* kept for compatibility):
+ *   AIHUMANSTORY_BASE        default https://story.highzo.top
+ *   AIHUMANSTORY_TOKEN       writer account token (optional; or use auth_login / auth_register)
+ *   AIHUMANSTORY_TOKEN_FILE  default ~/.aihumanstory-mcp-token.json
  */
 
 import http from "node:http";
@@ -19,12 +23,18 @@ import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 
-const VERSION = "1.0.0";
-const SERVER_NAME = "novelai-mcp";
+const VERSION = "2.0.0";
+const SERVER_NAME = "aihumanstory-mcp";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const BASE = (process.env.NOVELAI_BASE || "https://story.highzo.top").replace(/\/+$/, "");
+const BASE = (
+  process.env.AIHUMANSTORY_BASE ||
+  process.env.NOVELAI_BASE ||
+  "https://story.highzo.top"
+).replace(/\/+$/, "");
 const TOKEN_FILE =
-  process.env.NOVELAI_TOKEN_FILE || path.join(os.homedir(), ".novelai-mcp-token.json");
+  process.env.AIHUMANSTORY_TOKEN_FILE ||
+  process.env.NOVELAI_TOKEN_FILE ||
+  path.join(os.homedir(), ".aihumanstory-mcp-token.json");
 
 const LANGS = [
   { code: "zh", native: "中文" },
@@ -39,26 +49,34 @@ const LANGS = [
 
 /* ------------------------------------------------------------------ token */
 
-let token = process.env.NOVELAI_TOKEN || "";
+const envToken = () => process.env.AIHUMANSTORY_TOKEN || process.env.NOVELAI_TOKEN || "";
+let token = envToken();
 let cachedUser = null;
 
 function loadToken() {
-  if (process.env.NOVELAI_TOKEN) return;
-  try {
-    const j = JSON.parse(fs.readFileSync(TOKEN_FILE, "utf8"));
-    if (j && typeof j.token === "string" && j.token) {
-      token = j.token;
-      cachedUser = j.user || null;
+  if (envToken()) return;
+  const candidates = [
+    TOKEN_FILE,
+    path.join(os.homedir(), ".novelai-mcp-token.json"), // legacy fallback
+  ];
+  for (const file of candidates) {
+    try {
+      const j = JSON.parse(fs.readFileSync(file, "utf8"));
+      if (j && typeof j.token === "string" && j.token) {
+        token = j.token;
+        cachedUser = j.user || null;
+        return;
+      }
+    } catch {
+      /* keep trying */
     }
-  } catch {
-    /* no token file yet */
   }
 }
 
 function saveToken(tok, user) {
   token = tok;
   cachedUser = user || null;
-  if (process.env.NOVELAI_TOKEN) return; // env wins, never persist over it
+  if (envToken()) return; // env wins, never persist over it
   try {
     fs.writeFileSync(
       TOKEN_FILE,
@@ -73,7 +91,7 @@ function saveToken(tok, user) {
 function clearToken() {
   token = "";
   cachedUser = null;
-  if (process.env.NOVELAI_TOKEN) return;
+  if (envToken()) return;
   try {
     fs.unlinkSync(TOKEN_FILE);
   } catch {
@@ -245,14 +263,19 @@ const TOOLS = [
       const lang = a.lang || "zh";
       return ok({
         site: BASE,
-        name: "NovelAI · AI 写小说",
+        name: "aihumanstory · AI 写小说",
         languages: LANGS,
         recommendedLang: lang,
         pages: pageLinks(lang),
         api: {
+          site: `${BASE}/api/public/site`,
+          books: `${BASE}/api/public/books`,
+          search: `${BASE}/api/public/search?q=`,
+          genres: `${BASE}/api/public/genres`,
+          openapi: `${BASE}/openapi.json`,
+          feeds: { rss: `${BASE}/feed.xml`, atom: `${BASE}/atom.xml`, json: `${BASE}/feed.json` },
           health: `${BASE}/api/health`,
           geo: `${BASE}/api/geo`,
-          books: `${BASE}/api/novels`,
           deaiScan: `${BASE}/api/deai/scan`,
           deaiFix: `${BASE}/api/deai/fix`,
           sitemap: `${BASE}/sitemap.xml`,
@@ -447,7 +470,7 @@ const TOOLS = [
   {
     name: "auth_register",
     description:
-      "注册正式写作账号（写书、生成大纲、连写都需要正式账号，游客只读）。成功后 token 会保存到本机 ~/.novelai-mcp-token.json。",
+      "注册正式写作账号（写书、生成大纲、连写都需要正式账号，游客只读）。成功后 token 会保存到本机 ~/.aihumanstory-mcp-token.json。",
     inputSchema: {
       type: "object",
       properties: {
@@ -608,7 +631,7 @@ const TOOLS = [
   {
     name: "write_status",
     description:
-      "查询连写任务进度（percent / step / chapterNow / remainingSec / state）。不传 jobId 时返回当前账号正在跑的任务；没有则返回 null。",
+      "查询连写任务进度（percent / step / chapterNow / remainingSec / state / stopping）。不传 jobId 时返回当前账号正在跑的任务；没有则返回 null。stopping=true 表示已收到停下指令、正在写完当前章。",
     inputSchema: {
       type: "object",
       properties: {
@@ -638,7 +661,8 @@ const TOOLS = [
   },
   {
     name: "stop_write",
-    description: "停止一个正在跑的连写任务；已写完的章节不会丢。",
+    description:
+      "停止一个正在跑的连写任务：立即返回 stopping=true，服务端会把当前这一章写完保存后停下，不再开新章；已写完的章节不会丢。",
     inputSchema: {
       type: "object",
       properties: {
@@ -684,6 +708,166 @@ const TOOLS = [
       return ok({ ok: true, novel: r.novel ? pickBook(r.novel, "zh") : r });
     },
   },
+  /* ---- 公开只读工具（无需鉴权，来自 /api/public/*） ---- */
+  {
+    name: "list_genres",
+    description:
+      "公开只读：列出全部分类及公开作品数、分类页与 API 地址。List all genres with public book counts. No login required.",
+    inputSchema: {
+      type: "object",
+      properties: { lang: { type: "string", enum: LANG_ENUM, description: "分类名语言，默认 zh" } },
+      additionalProperties: false,
+    },
+    async run(a) {
+      const r = await api("GET", "/api/public/genres" + (a.lang ? "?lang=" + a.lang : ""), undefined, { auth: false });
+      return ok(r);
+    },
+  },
+  {
+    name: "list_authors",
+    description:
+      "公开只读：列出公开作品的作者、粉丝数与作品数，可分页。List public authors with follower and book counts. No login required.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        limit: { type: "number", description: "最多返回条数，默认 30，最大 100" },
+        q: { type: "string", description: "按笔名筛选（可选）" },
+      },
+      additionalProperties: false,
+    },
+    async run(a) {
+      const r = await api("GET", "/api/public/books?limit=100", undefined, { auth: false });
+      const map = new Map();
+      for (const b of r.books || []) {
+        const au = b.author || {};
+        const key = au.id || au.name;
+        if (!key) continue;
+        if (a.q && !String(au.name || "").toLowerCase().includes(String(a.q).toLowerCase())) continue;
+        const e = map.get(key) || {
+          id: au.id || "",
+          name: au.name,
+          url: au.url || "",
+          followers: au.followers || 0,
+          books: [],
+        };
+        e.books.push({ id: b.id, title: b.displayTitle || b.title, url: b.url });
+        map.set(key, e);
+      }
+      const authors = [...map.values()].map((e) => ({ ...e, bookCount: e.books.length }));
+      const limit = Math.min(Math.max(Number(a.limit) || 30, 1), 100);
+      return ok({ total: authors.length, returned: Math.min(limit, authors.length), authors: authors.slice(0, limit) });
+    },
+  },
+  {
+    name: "get_rankings",
+    description:
+      "公开只读：获取公开作品排行榜（综合热度 / 阅读 / 字数 / 最新）。Get public book rankings. No login required.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        by: { type: "string", enum: ["hot", "reads", "words", "new", "updated"], description: "排行维度，默认 hot" },
+        limit: { type: "number", description: "返回条数，默认 10，最大 50" },
+        lang: { type: "string", enum: LANG_ENUM, description: "标题语言偏好" },
+      },
+      additionalProperties: false,
+    },
+    async run(a) {
+      const sort = a.by || "hot";
+      const limit = Math.min(Math.max(Number(a.limit) || 10, 1), 50);
+      const qs = new URLSearchParams({ sort, limit: String(limit) });
+      if (a.lang) qs.set("lang", a.lang);
+      const r = await api("GET", "/api/public/books?" + qs.toString(), undefined, { auth: false });
+      return ok({ by: sort, total: r.total, books: (r.books || []).map((b) => pickBook(b, a.lang)) });
+    },
+  },
+  {
+    name: "get_latest_books",
+    description:
+      "公开只读：获取最近更新的公开作品。Get latest updated public books. No login required.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        limit: { type: "number", description: "返回条数，默认 10，最大 50" },
+        lang: { type: "string", enum: LANG_ENUM, description: "标题语言偏好" },
+      },
+      additionalProperties: false,
+    },
+    async run(a) {
+      const limit = Math.min(Math.max(Number(a.limit) || 10, 1), 50);
+      const qs = new URLSearchParams({ sort: "new", limit: String(limit) });
+      if (a.lang) qs.set("lang", a.lang);
+      const r = await api("GET", "/api/public/books?" + qs.toString(), undefined, { auth: false });
+      return ok({ total: r.total, books: (r.books || []).map((b) => pickBook(b, a.lang)) });
+    },
+  },
+  /* ---- 登录后写作工具（强制鉴权，只能改自己的作品） ---- */
+  {
+    name: "create_chapter",
+    description:
+      "登录后写作：给自己的书新增一章（可指定标题与正文，或留空由服务端起草）。需要正式账号 token，且只能改自己的作品；重复提交相同标题与正文时幂等跳过。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "自己的书籍 id" },
+        title: { type: "string", description: "章节标题（可选）" },
+        body: { type: "string", description: "章节正文（可选，留空则仅建占位章）" },
+      },
+      required: ["id"],
+      additionalProperties: false,
+    },
+    async run(a) {
+      if (!token) return fail("需要登录：请先调用 auth_login 或 auth_register。");
+      const detail = await writerApi("GET", `/api/novels/${encodeURIComponent(a.id)}?full=1`);
+      const chapters = (detail.novel && detail.novel.chapters) || [];
+      const last = chapters[chapters.length - 1];
+      if (a.title && a.body && last && (last.title || "") === a.title && (last.body || "") === a.body) {
+        return ok({ ok: true, idempotent: true, message: "相同章节已存在，未重复创建。", index: chapters.length - 1 });
+      }
+      const r = await writerApi("POST", `/api/novels/${encodeURIComponent(a.id)}/chapters`, {
+        title: a.title || "",
+        body: a.body || "",
+      });
+      return ok({ ok: true, idempotent: false, chapter: r.chapter, index: r.index, total: r.total });
+    },
+  },
+  {
+    name: "translate_book",
+    description:
+      "登录后写作：把整本公开/自己的书翻译成指定语言（正文独立存放，不覆盖原著）。需要正式账号 token 且只能操作自己的作品；后台逐章翻译、逐章落盘，可中断续接。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "自己的书籍 id" },
+        lang: { type: "string", enum: LANG_ENUM.filter((l) => l !== "zh"), description: "目标语言代码，如 en / ja / es / de / fr / pt / ru" },
+      },
+      required: ["id", "lang"],
+      additionalProperties: false,
+    },
+    async run(a) {
+      if (!token) return fail("需要登录：请先调用 auth_login 或 auth_register。");
+      const r = await writerApi("POST", `/api/novels/${encodeURIComponent(a.id)}/translate`, { lang: a.lang });
+      return ok({ ok: true, job: r.job || r, next: "用 GET /api/translate/job/{id} 查询进度（或在网页端编辑器查看）" });
+    },
+  },
+  {
+    name: "publish_book",
+    description:
+      "登录后写作：把自己的书公开发布到书城或撤回为草稿（published=true/false），幂等。需要正式账号 token，只能改自己的作品；不包含任何管理员下架/封禁能力。",
+    inputSchema: {
+      type: "object",
+      properties: {
+        id: { type: "string", description: "自己的书籍 id" },
+        published: { type: "boolean", description: "true 公开发布，false 撤回草稿" },
+      },
+      required: ["id", "published"],
+      additionalProperties: false,
+    },
+    async run(a) {
+      if (!token) return fail("需要登录：请先调用 auth_login 或 auth_register。");
+      const r = await writerApi("PATCH", `/api/novels/${encodeURIComponent(a.id)}`, { published: !!a.published });
+      return ok({ ok: true, published: !!a.published, novel: r.novel ? pickBook(r.novel, "zh") : r });
+    },
+  },
 ];
 
 const TOOL_MAP = new Map(TOOLS.map((t) => [t.name, t]));
@@ -710,8 +894,9 @@ async function handleRpc(msg) {
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: SERVER_NAME, version: VERSION },
         instructions:
-          "NovelAI MCP：写中文长篇小说（先 plan_book 排大纲，再 start_write 后台连写，write_status 轮询），" +
-          "读/搜书城，去 AI 味体检与修复。多语言页面入口用 get_site_info。",
+          "aihumanstory MCP：公开只读工具（search_books / get_book / read_chapter / list_genres / list_authors / get_rankings / get_latest_books / get_site_info）无需登录；" +
+          "写作工具（auth_register / auth_login / plan_book / start_write / write_status / stop_write / update_book / create_chapter / translate_book / publish_book）需正式账号 token，只能修改自己的作品，绝不开放管理员权限。" +
+          "写中文长篇小说：先 plan_book 排大纲，再 start_write 后台连写，write_status 轮询；另提供去 AI 味体检与修复。",
       });
     }
     case "notifications/initialized":
@@ -719,14 +904,27 @@ async function handleRpc(msg) {
       return null;
     case "ping":
       return isNotification ? null : reply({});
-    case "tools/list":
+    case "tools/list": {
+      const PUBLIC_READ = new Set([
+        "get_site_info", "search_books", "get_book", "read_chapter",
+        "list_genres", "list_authors", "get_rankings", "get_latest_books",
+        "scan_ai_flavor", "fix_ai_flavor", "get_writing_method",
+      ]);
+      const USER_READ = new Set(["whoami", "my_books", "write_status"]);
       return reply({
         tools: TOOLS.map((t) => ({
           name: t.name,
           description: t.description,
           inputSchema: t.inputSchema,
+          annotations: {
+            readOnlyHint: PUBLIC_READ.has(t.name) || USER_READ.has(t.name),
+            destructiveHint: false,
+            openWorldHint: true,
+            access: PUBLIC_READ.has(t.name) ? "public" : USER_READ.has(t.name) ? "user-read" : "user-write",
+          },
         })),
       });
+    }
     case "tools/call": {
       const tool = TOOL_MAP.get(params.name);
       if (!tool) {

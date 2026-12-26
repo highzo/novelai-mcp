@@ -1,9 +1,9 @@
 ---
 name: geo-seo-multilingual
-description: 为 NovelAI（Go SSR）做出多语言 GEO/SEO：IP 解析国家自动选语言、hreflang、按语言拆分的 sitemap、llms.txt、robots.txt、IndexNow、百度/Google 验证文件。Use when the user asks about GEO, SEO, 多语言, hreflang, sitemap, llms.txt, 被 AI/搜索引擎搜到, indexing, or language auto-detection by IP.
+description: 为 aihumanstory（Go SSR）做出多语言 GEO/SEO：IP 解析国家自动选语言、hreflang、按语言拆分的 sitemap、llms.txt、robots.txt、IndexNow、百度/Google 验证文件。Use when the user asks about GEO, SEO, 多语言, hreflang, sitemap, llms.txt, 被 AI/搜索引擎搜到, indexing, or language auto-detection by IP.
 ---
 
-# GEO / SEO · 多语言（NovelAI 版）
+# GEO / SEO · 多语言（aihumanstory 版）
 
 适用对象：`story.highzo.top` 这套 Go 后端（SSR 页面 + uni-app H5 SPA）。
 核心判断：**SPA 的 hash 路由源码只有 `<div id="app">`，爬虫读不到字**，所以所有可见内容都在 Go 端 SSR 输出；

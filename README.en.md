@@ -1,4 +1,4 @@
-# NovelAI · AI Novel-Writing Skill + MCP
+# aihumanstory · AI Novel-Writing Skill + MCP
 
 An **Agent Skill** for long-form Chinese fiction, a **de-AI-style engine** (scores 0–99 and actually rewrites), a **zero-dependency MCP server**, and a reusable **multilingual GEO/SEO** playbook.
 Live site: **https://story.highzo.top** — free to write, free to read, no contract, no paywall.
@@ -13,12 +13,12 @@ Live site: **https://story.highzo.top** — free to write, free to read, no cont
 | --- | --- |
 | [`SKILL.md`](./SKILL.md) | Main Agent Skill (frontmatter + workflows for writing, de-AI-style, multilingual). Written in Chinese; agents and readers can follow the tool names and rules as-is |
 | [`skills/geo-seo/SKILL.md`](./skills/geo-seo/SKILL.md) | GEO/SEO sub-skill: hreflang, sitemap, llms.txt, IndexNow, search-console verification |
-| [`mcp/server.mjs`](./mcp/server.mjs) | MCP server: Node ≥ 18, **zero dependencies**, stdio + optional HTTP bridge, 16 tools |
+| [`mcp/server.mjs`](./mcp/server.mjs) | MCP server: Node ≥ 18, **zero dependencies**, stdio + optional HTTP bridge, 23 tools |
 | [`references/`](./references) | Long-form methodology: chapter skeleton, expansion, hooks, dialogue, characters, plot structure (MIT-sourced, see `SOURCES.md`) |
 | [`docs/GEO-SEO.en.md`](./docs/GEO-SEO.en.md) | Full GEO/SEO playbook (English) |
 | [`docs/LANGUAGES.md`](./docs/LANGUAGES.md) | How the 8-language system works, and how to add a language |
 | [`docs/API.md`](./docs/API.md) | HTTP API reference behind the MCP tools |
-| [`examples/`](./examples) | Ready-to-paste MCP configs for Claude Desktop, Cursor, VS Code |
+| [`examples/`](./examples) | Ready-to-paste MCP configs for Claude Desktop, Cursor, VS Code, OpenClaw |
 
 ---
 
@@ -31,10 +31,10 @@ Requires **Node.js ≥ 18**. No `npm install` — nothing to build.
 //                 %APPDATA%\Claude\claude_desktop_config.json (Windows)
 {
   "mcpServers": {
-    "novelai": {
+    "aihumanstory": {
       "command": "node",
-      "args": ["/absolute/path/to/novelai-skill/mcp/server.mjs"],
-      "env": { "NOVELAI_BASE": "https://story.highzo.top" }
+      "args": ["/absolute/path/to/skill-publish/mcp/server.mjs"],
+      "env": { "AIHUMANSTORY_BASE": "https://story.highzo.top" }
     }
   }
 }
@@ -51,12 +51,12 @@ Optional HTTP bridge: `node mcp/server.mjs --http 3030` → `POST http://127.0.0
 ### Account & token
 
 - **Reading, searching, de-AI-style checks** need no account.
-- **Writing** (outline / serial writing / editing) needs a regular writer account. Ask the agent to call `auth_login` or `auth_register`; the token is stored in `~/.novelai-mcp-token.json` (mode 0600).
-- Or pass `NOVELAI_TOKEN` via env (takes precedence). Password hashes are never returned by the API.
+- **Writing** (outline / serial writing / editing) needs a regular writer account. Ask the agent to call `auth_login` or `auth_register`; the token is stored in `~/.aihumanstory-mcp-token.json` (mode 0600).
+- Or pass `AIHUMANSTORY_TOKEN` via env (takes precedence). Password hashes are never returned by the API.
 
 ---
 
-## The 16 MCP tools
+## The 23 MCP tools
 
 | Tool | Purpose | Login |
 | --- | --- | --- |
@@ -76,6 +76,13 @@ Optional HTTP bridge: `node mcp/server.mjs --http 3030` → `POST http://127.0.0
 | `write_status` | Job progress (`percent/step/chapterNow/remainingSec/state`) | yes |
 | `stop_write` | Stop a job; finished chapters are kept | yes |
 | `update_book` | Edit title/English title/blurb/genre/tags/cover/published/finished | yes |
+| `list_genres` | Genres with public book counts (public read) | no |
+| `list_authors` | Public authors with followers and book counts (public read) | no |
+| `get_rankings` | Rankings: `hot / reads / words / new / updated` (public read) | no |
+| `get_latest_books` | Recently updated public books (public read) | no |
+| `create_chapter` | Add a chapter to your own book; idempotent on identical title+body | yes |
+| `translate_book` | Translate into `en/ja/es/de/fr/pt/ru`; translations are stored separately | yes |
+| `publish_book` | Publish / unpublish your own book (idempotent; no admin powers) | yes |
 
 Details and response samples: [`mcp/README.md`](./mcp/README.md) · raw endpoints: [`docs/API.md`](./docs/API.md).
 

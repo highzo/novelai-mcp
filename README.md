@@ -1,4 +1,4 @@
-# NovelAI · AI 写小说 Skill + MCP
+# aihumanstory · AI 写小说 Skill + MCP
 
 给 AI Agent 用的 **长篇小说写作 Skill**、**去 AI 味引擎**、**零依赖 MCP 服务器**，以及一套可复用的 **多语言 GEO/SEO** 方案。
 线上站点：**https://story.highzo.top**（免费写、免费读、不签约）。
@@ -13,13 +13,13 @@
 | --- | --- |
 | [`SKILL.md`](./SKILL.md) | **主 Skill**（Agent Skills 格式，带 frontmatter）。写小说 / 去 AI 味 / 多语言的完整工作流 |
 | [`skills/geo-seo/SKILL.md`](./skills/geo-seo/SKILL.md) | **GEO/SEO 子 Skill**：多语言、hreflang、sitemap、llms.txt、IndexNow、站长验证 |
-| [`mcp/server.mjs`](./mcp/server.mjs) | **MCP 服务器**：零依赖（Node ≥ 18 原生 `fetch`），stdio + 可选 HTTP，16 个工具 |
+| [`mcp/server.mjs`](./mcp/server.mjs) | **MCP 服务器**：零依赖（Node ≥ 18 原生 `fetch`），stdio + 可选 HTTP，23 个工具 |
 | [`references/`](./references) | 长篇写作方法论：一章骨架、凑字六加法、章末钩子十三式、对话四层、人物档案、长篇结构（MIT 来源，见 `SOURCES.md`） |
 | [`docs/GEO-SEO.md`](./docs/GEO-SEO.md) | GEO/SEO 完整做法（中文）：IP 判语言、SSR、hreflang、sitemap、llms.txt、验证文件、IndexNow |
 | [`docs/GEO-SEO.en.md`](./docs/GEO-SEO.en.md) | 同上，英文 |
 | [`docs/LANGUAGES.md`](./docs/LANGUAGES.md) | 8 语言实现细节 + 如何新增一门语言 |
 | [`docs/API.md`](./docs/API.md) | 后端 HTTP 接口参考（MCP 底层调的就是这些） |
-| [`examples/`](./examples) | Claude Desktop / Cursor / VS Code 的 MCP 配置样例 |
+| [`examples/`](./examples) | Claude Desktop / Cursor / VS Code / OpenClaw 的 MCP 配置样例 |
 
 ---
 
@@ -32,10 +32,10 @@
 // 或 %APPDATA%\Claude\claude_desktop_config.json (Windows)
 {
   "mcpServers": {
-    "novelai": {
+    "aihumanstory": {
       "command": "node",
-      "args": ["/绝对路径/novelai-skill/mcp/server.mjs"],
-      "env": { "NOVELAI_BASE": "https://story.highzo.top" }
+      "args": ["/绝对路径/skill-publish/mcp/server.mjs"],
+      "env": { "AIHUMANSTORY_BASE": "https://story.highzo.top" }
     }
   }
 }
@@ -54,8 +54,8 @@ Agent 会按 `SKILL.md` 的流程调用：`/auth_login` → `plan_book` → `sta
 
 - **读、搜、去 AI 味**：不需要账号。
 - **写书（排大纲 / 连写 / 改书）**：需要正式写作账号（游客被服务端拒绝，`code=login_required`）。
-  在对话里让 Agent 调 `auth_login` 或 `auth_register` 即可，token 自动存到 `~/.novelai-mcp-token.json`（权限 0600）。
-- 也可以用环境变量 `NOVELAI_TOKEN`（优先于本地文件）；`NOVELAI_TOKEN_FILE` 可改存储路径。
+  在对话里让 Agent 调 `auth_login` 或 `auth_register` 即可，token 自动存到 `~/.aihumanstory-mcp-token.json`（权限 0600）。
+- 也可以用环境变量 `AIHUMANSTORY_TOKEN`（优先于本地文件）；`AIHUMANSTORY_TOKEN_FILE` 可改存储路径。
 - 服务端**不会**把密码哈希回传给客户端（`publicUser` 已剥离）。
 
 自检（只读 health / geo / deai）：
@@ -72,7 +72,7 @@ node mcp/server.mjs --http 3030      # POST http://127.0.0.1:3030/mcp (JSON-RPC 
 
 ---
 
-## MCP 工具一览（16 个）
+## MCP 工具一览（23 个）
 
 | 工具 | 作用 | 需登录 |
 | --- | --- | --- |
@@ -92,6 +92,13 @@ node mcp/server.mjs --http 3030      # POST http://127.0.0.1:3030/mcp (JSON-RPC 
 | `write_status` | 查任务进度（`percent/step/chapterNow/remainingSec/state`）；不传 `jobId` 查当前任务 | 是 |
 | `stop_write` | 停止任务，已写完的章不丢 | 是 |
 | `update_book` | 改书名/英文名/简介/类型/标签/封面/发布/完结 | 是 |
+| `list_genres` | 分类与公开作品数（公开只读） | 否 |
+| `list_authors` | 公开作者、粉丝数、作品数（公开只读） | 否 |
+| `get_rankings` | 排行榜：`hot / reads / words / new / updated`（公开只读） | 否 |
+| `get_latest_books` | 最近更新的公开作品（公开只读） | 否 |
+| `create_chapter` | 给自己的书新增章节；相同标题+正文重复提交幂等跳过 | 是 |
+| `translate_book` | 翻译成 `en/ja/es/de/fr/pt/ru`，译文独立存放不覆盖原著 | 是 |
+| `publish_book` | 发布到书城 / 撤回草稿（幂等；不含任何管理员能力） | 是 |
 
 每个工具的参数与返回示例见 [`mcp/README.md`](./mcp/README.md)；底层接口见 [`docs/API.md`](./docs/API.md)。
 

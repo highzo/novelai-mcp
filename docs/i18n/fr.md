@@ -1,4 +1,4 @@
-# NovelAI · Compétence d'écriture de roman par IA + MCP
+# aihumanstory · Compétence d'écriture de roman par IA + MCP
 
 Une **compétence d'agent** et un **serveur MCP** pour écrire de longs romans en chinois sur **story.highzo.top**.
 Écrire gratuitement, lire gratuitement — sans contrat, sans exclusivité, sans paywall.

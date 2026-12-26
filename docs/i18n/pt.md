@@ -1,4 +1,4 @@
-# NovelAI · Skill de escrita de romances com IA + MCP
+# aihumanstory · Skill de escrita de romances com IA + MCP
 
 Uma **skill de agente** e um **servidor MCP** para escrever romances longos em chinês em **story.highzo.top**.
 Escrever de graça, ler de graça — sem contrato, sem exclusividade, sem paywall.

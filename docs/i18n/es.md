@@ -1,4 +1,4 @@
-# NovelAI · Skill de escritura de novelas con IA + MCP
+# aihumanstory · Skill de escritura de novelas con IA + MCP
 
 Una **skill de agente** y un **servidor MCP** para escribir novelas largas en chino en **story.highzo.top**.
 Escribir gratis, leer gratis: sin contrato, sin exclusividad, sin muro de pago.

@@ -1,10 +1,10 @@
 {
-  "name": "novelai-mcp",
-  "version": "1.0.0",
-  "description": "Zero-dependency MCP server for NovelAI (story.highzo.top): plan and write Chinese long-form novels, read the library, run the de-AI-style (去 AI 味) engine, and browse multilingual entry points.",
+  "name": "aihumanstory-mcp",
+  "version": "2.0.0",
+  "description": "Zero-dependency MCP server for aihumanstory (story.highzo.top): public read-only tools to search and read novels, and authenticated writing tools to plan, write, edit, translate and publish your own books.",
   "type": "module",
   "bin": {
-    "novelai-mcp": "./server.mjs"
+    "aihumanstory-mcp": "./server.mjs"
   },
   "files": [
     "server.mjs",

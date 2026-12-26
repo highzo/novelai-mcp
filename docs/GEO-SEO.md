@@ -1,4 +1,4 @@
-# GEO / SEO 怎么做（NovelAI 实战版）
+# GEO / SEO 怎么做（aihumanstory 实战版）
 
 > 目标：让 **传统搜索引擎**（Google / 百度 / Bing）和 **AI 搜索**（ChatGPT / Perplexity / Claude / Gemini / 豆包等）都能
 > 抓得到、读得懂、愿意引用 **story.highzo.top**；同时覆盖 8 种语言的用户。
@@ -109,44 +109,50 @@
 
 ---
 
-## 5. robots.txt：明确欢迎 AI 爬虫
+## 5. robots.txt：搜索抓取与模型训练分开授权
 
 ```
 User-agent: *
 Allow: /
+Allow: /api/public/
 Disallow: /api/
 
-User-agent: GPTBot
+# --- Search discovery & AI-answer retrieval (allowed) ---
+User-agent: Googlebot
 Allow: /
+Allow: /api/public/
 Disallow: /api/
-
 User-agent: OAI-SearchBot
-Allow: /
-Disallow: /api/
-
+Allow: / /api/public/   # 用于 ChatGPT 搜索发现
 User-agent: ChatGPT-User
+Allow: / /api/public/   # 用户发起的网页访问
+User-agent: PerplexityBot / Claude-SearchBot / Claude-User / Bingbot / Baiduspider ...
 Allow: /
-Disallow: /api/
 
-User-agent: PerplexityBot
-Allow: /
-Disallow: /api/
-
+# --- Model-training crawlers (opt-out by content policy) ---
+User-agent: GPTBot
+Disallow: /
+User-agent: Google-Extended
+Disallow: /
+User-agent: CCBot
+Disallow: /
+User-agent: anthropic-ai
+Disallow: /
 User-agent: ClaudeBot
-Allow: /
-Disallow: /api/
+Disallow: /
+# … Applebot-Extended / meta-externalagent / Amazonbot / Diffbot
 
-User-agent: Claude-SearchBot
-Allow: /
-Disallow: /api/
-# … 共 15 段，含 Google-Extended、Applebot-Extended、Bytespider、Baiduspider、YandexBot、Bingbot 等
 Sitemap: https://story.highzo.top/sitemap.xml
+Sitemap: https://story.highzo.top/sitemap-index.xml
 ```
 
 要点：
-- `/api/` 不让爬（避免浪费额度、抓走接口数据）；
-- **逐段列出 AI 爬虫并 `Allow`**，别只写 `User-agent: *`——部分 AI 爬虫会按名字匹配，显式放行更明确；
-- 只放行 `llms.txt` 还不够，内容页本身也要能被抓。
+- **搜索发现与模型训练是两套权限**：`OAI-SearchBot`（ChatGPT 搜索）、`ChatGPT-User`（用户触发访问）与 `GPTBot`（训练抓取）是不同 UA，必须分开设置；本项目允许前者、按内容授权策略默认拒绝后者。
+- `/api/` 不让爬（私有接口），但 **`/api/public/` 明确放行**，给 AI/聚合器读结构化数据；
+- 只放行 `llms.txt` 还不够，内容页本身也要能被抓；
+- 单列 `/openapi.json`、`/feed.xml`、`/atom.xml`、`/feed.json` 与 `/api/public/site`，让 AI 与开发者能发现机器接口；
+- **作品页的 hreflang / sitemap 条目只声明真实有译文正文的语言**（原著 zh + 有效译文）；没有译文就不生成英文页/英文条，避免把中文正文伪装成英文翻译页。
+- 首页/图书馆/搜索 API 共用同一公开口径 `Published && !TakenDown`，不出现「图书馆 27 本、API 20 本」这种不一致。
 
 ---
 

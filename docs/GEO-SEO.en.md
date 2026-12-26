@@ -1,4 +1,4 @@
-# GEO / SEO Playbook (NovelAI, production-tested)
+# GEO / SEO Playbook (aihumanstory, production-tested)
 
 > Goal: make **story.highzo.top** crawlable, understandable and citable by classic search engines (Google, Baidu, Bing)
 > **and** by AI search (ChatGPT, Perplexity, Claude, Gemini, …) — in 8 languages.

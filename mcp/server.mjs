@@ -23,7 +23,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { fileURLToPath } from "node:url";
 
-const VERSION = "2.0.0";
+const VERSION = "3.0.0";
 const SERVER_NAME = "aihumanstory-mcp";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BASE = (
@@ -270,7 +270,14 @@ const TOOLS = [
         api: {
           site: `${BASE}/api/public/site`,
           books: `${BASE}/api/public/books`,
+          collections: `${BASE}/api/public/collections`,
+          stories: `${BASE}/api/public/stories`,
+          storyRandom: `${BASE}/api/public/stories/random`,
+          jokes: `${BASE}/api/public/jokes`,
+          jokeRandom: `${BASE}/api/public/jokes/random`,
           search: `${BASE}/api/public/search?q=`,
+          searchWeb: `${BASE}/api/public/search/web?q=`,
+          knowledgeQuery: `${BASE}/api/public/knowledge/query?q=`,
           genres: `${BASE}/api/public/genres`,
           openapi: `${BASE}/openapi.json`,
           feeds: { rss: `${BASE}/feed.xml`, atom: `${BASE}/atom.xml`, json: `${BASE}/feed.json` },
@@ -868,6 +875,162 @@ const TOOLS = [
       return ok({ ok: true, published: !!a.published, novel: r.novel ? pickBook(r.novel, "zh") : r });
     },
   },
+
+  /* ---------- 第五轮：开放书城 / 经典故事 / 短故事 / 笑话 / 双搜索 ---------- */
+  {
+    name: "get_collections",
+    description:
+      "获取书城栏目与数量统计：开放小说(open)、经典故事(classics)、原创小说(original)、短故事(short)、笑话(jokes)，以及各栏目页面与 API 地址。Get library collections, counts and entry URLs.",
+    inputSchema: {
+      type: "object",
+      properties: { lang: { type: "string", enum: LANG_ENUM, description: "语言，默认 zh" } },
+      additionalProperties: false,
+    },
+    async run(a) {
+      const data = await api("GET", "/api/public/collections" + (a.lang ? "?lang=" + a.lang : ""), undefined, { auth: false });
+      return ok(data);
+    },
+  },
+  {
+    name: "list_stories",
+    description:
+      "检索世界经典故事、短故事与幼儿睡前故事（公有领域或本站原创授权），附出处、版权、寓意、字数与朗读时长。Search world classics, short and bedtime stories with source, license, moral and duration.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        q: { type: "string", description: "关键词" },
+        collection: { type: "string", enum: ["classics", "short"], description: "classics 经典故事 / short 短故事" },
+        type: { type: "string", description: "类型：bedtime / fable / fairy_tale / myth / idiom / folktale / legend / history / science" },
+        country: { type: "string", description: "文化来源代码，如 cn / gr / de / dk / no / uk" },
+        limit: { type: "number", description: "最多条数，默认 20，最大 100" },
+        mode: { type: "string", enum: ["compact", "short", "full"], description: "compact 低 Token 模式（不含正文）" },
+      },
+      additionalProperties: false,
+    },
+    async run(a) {
+      const qs = new URLSearchParams();
+      for (const k of ["q", "collection", "type", "country", "mode"]) if (a[k]) qs.set(k, a[k]);
+      qs.set("limit", String(Math.min(Math.max(Number(a.limit) || 20, 1), 100)));
+      const data = await api("GET", "/api/public/stories?" + qs, undefined, { auth: false });
+      return ok({ total: data.total, returned: (data.stories || []).length, stories: data.stories || [] });
+    },
+  },
+  {
+    name: "get_story",
+    description:
+      "获取单篇故事全文、分段、来源与版权、寓意与相关故事，适合机器人朗读或讲故事。Get one story's full text, paragraphs, source, license, moral and related stories.",
+    inputSchema: {
+      type: "object",
+      properties: { id: { type: "string", description: "故事 id" } },
+      required: ["id"],
+      additionalProperties: false,
+    },
+    async run(a) {
+      const data = await api("GET", "/api/public/stories/" + encodeURIComponent(a.id), undefined, { auth: false });
+      return ok(data);
+    },
+  },
+  {
+    name: "random_story",
+    description:
+      "随机获取一篇故事供机器人/语音助手直接讲述，支持按类型与朗读时长筛选、排除指定 id。Get a random story to tell, optionally by type and max duration.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        type: { type: "string", description: "故事类型，如 bedtime / fable / fairy_tale" },
+        collection: { type: "string", enum: ["classics", "short"] },
+        durationMax: { type: "number", description: "最长朗读秒数，如 180" },
+        exclude: { type: "string", description: "排除的故事 id（避免连续重复）" },
+      },
+      additionalProperties: false,
+    },
+    async run(a) {
+      const qs = new URLSearchParams();
+      for (const k of ["type", "collection", "durationMax", "exclude"]) if (a[k] !== undefined && a[k] !== "") qs.set(k, String(a[k]));
+      const data = await api("GET", "/api/public/stories/random" + (qs.toString() ? "?" + qs : ""), undefined, { auth: false });
+      return ok(data);
+    },
+  },
+  {
+    name: "list_jokes",
+    description:
+      "检索笑话库（谐音、脑筋急转弯、儿童笑话、冷笑话等），供机器人讲笑话。Search the joke library by type or keyword.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        q: { type: "string", description: "关键词" },
+        type: { type: "string", description: "类型：one_liner / pun / riddle / kids / dad / wordplay / observational / knock_knock" },
+        limit: { type: "number", description: "最多条数，默认 20，最大 100" },
+        mode: { type: "string", enum: ["compact", "short", "full"], description: "compact 低 Token 模式" },
+      },
+      additionalProperties: false,
+    },
+    async run(a) {
+      const qs = new URLSearchParams();
+      for (const k of ["q", "type", "mode"]) if (a[k]) qs.set(k, a[k]);
+      qs.set("limit", String(Math.min(Math.max(Number(a.limit) || 20, 1), 100)));
+      const data = await api("GET", "/api/public/jokes?" + qs, undefined, { auth: false });
+      return ok({ total: data.total, returned: (data.jokes || []).length, jokes: data.jokes || [] });
+    },
+  },
+  {
+    name: "random_joke",
+    description:
+      "随机获取一条笑话供机器人/语音助手直接讲述，支持按类型筛选、排除指定 id。Get a random joke to tell.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        type: { type: "string", description: "笑话类型" },
+        exclude: { type: "string", description: "排除的笑话 id" },
+      },
+      additionalProperties: false,
+    },
+    async run(a) {
+      const qs = new URLSearchParams();
+      for (const k of ["type", "exclude"]) if (a[k]) qs.set(k, a[k]);
+      const data = await api("GET", "/api/public/jokes/random" + (qs.toString() ? "?" + qs : ""), undefined, { auth: false });
+      return ok(data);
+    },
+  },
+  {
+    name: "search_web",
+    description:
+      "全网搜索并用 AI 基于真实检索结果归纳主题（不复制第三方受版权保护的全文）。结果均标注 origin=web、isLocal=false，与本站收录严格区分。Web search with AI summary from real snippets only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        q: { type: "string", description: "搜索关键词" },
+        ai: { type: "boolean", description: "是否用 AI 归纳，默认 true" },
+        limit: { type: "number", description: "最多条数，默认 10" },
+      },
+      required: ["q"],
+      additionalProperties: false,
+    },
+    async run(a) {
+      const qs = new URLSearchParams({ q: a.q, ai: a.ai === false ? "0" : "1", limit: String(Math.min(Math.max(Number(a.limit) || 10, 1), 30)) });
+      const data = await api("GET", "/api/public/search/web?" + qs, undefined, { auth: false, timeout: 120000 });
+      return ok(data);
+    },
+  },
+  {
+    name: "knowledge_query",
+    description:
+      "统一知识查询：一次返回本站收录的小说、故事、笑话与人物/来源节点，全部可回溯到带明确许可的来源。Unified knowledge query across local novels, stories, jokes and characters.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        q: { type: "string", description: "查询主题" },
+        include_sources: { type: "boolean", description: "是否附来源说明，默认 true" },
+      },
+      required: ["q"],
+      additionalProperties: false,
+    },
+    async run(a) {
+      const qs = new URLSearchParams({ q: a.q, include_sources: a.include_sources === false ? "0" : "1" });
+      const data = await api("GET", "/api/public/knowledge/query?" + qs, undefined, { auth: false });
+      return ok(data);
+    },
+  },
 ];
 
 const TOOL_MAP = new Map(TOOLS.map((t) => [t.name, t]));
@@ -894,9 +1057,12 @@ async function handleRpc(msg) {
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: SERVER_NAME, version: VERSION },
         instructions:
-          "aihumanstory MCP：公开只读工具（search_books / get_book / read_chapter / list_genres / list_authors / get_rankings / get_latest_books / get_site_info）无需登录；" +
+          "aihumanstory MCP：公开只读工具无需登录，涵盖小说（search_books / get_book / read_chapter / list_genres / list_authors / get_rankings / get_latest_books / get_site_info）、" +
+          "开放书城栏目（get_collections）、世界经典与短故事（list_stories / get_story / random_story）、笑话（list_jokes / random_joke）、" +
+          "本站与全网双搜索（search_web / knowledge_query）、去 AI 味（scan_ai_flavor / fix_ai_flavor / get_writing_method）。" +
+          "机器人讲故事：random_story / random_joke 直接返回可朗读全文；search_web 仅基于真实摘要归纳，不复制第三方全文，结果标注 origin=web。" +
           "写作工具（auth_register / auth_login / plan_book / start_write / write_status / stop_write / update_book / create_chapter / translate_book / publish_book）需正式账号 token，只能修改自己的作品，绝不开放管理员权限。" +
-          "写中文长篇小说：先 plan_book 排大纲，再 start_write 后台连写，write_status 轮询；另提供去 AI 味体检与修复。",
+          "写中文长篇小说：先 plan_book 排大纲，再 start_write 后台连写，write_status 轮询。",
       });
     }
     case "notifications/initialized":
@@ -909,6 +1075,8 @@ async function handleRpc(msg) {
         "get_site_info", "search_books", "get_book", "read_chapter",
         "list_genres", "list_authors", "get_rankings", "get_latest_books",
         "scan_ai_flavor", "fix_ai_flavor", "get_writing_method",
+        "get_collections", "list_stories", "get_story", "random_story",
+        "list_jokes", "random_joke", "search_web", "knowledge_query",
       ]);
       const USER_READ = new Set(["whoami", "my_books", "write_status"]);
       return reply({

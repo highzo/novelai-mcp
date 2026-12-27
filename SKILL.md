@@ -214,7 +214,7 @@ GET /feed.xml /atom.xml /feed.json
 ```
 SKILL.md                ← 本文件
 references/             ← 长篇方法论（01-longform / 02-expand / 03-hook / 04-dialogue / 05-character / 06-outline / SOURCES）
-mcp/server.mjs          ← 零依赖 MCP 服务器（stdio / --http，23 工具）
+mcp/server.mjs          ← 零依赖 MCP 服务器（stdio / --http，31 工具）
 mcp/README.md           ← 安装、环境变量、工具参数与返回、权限边界
 skills/geo-seo/SKILL.md ← GEO/SEO + 多语言子 Skill
 docs/GEO-SEO.md         ← GEO/SEO 完整做法（中文，含验证文件、IndexNow、llms.txt）

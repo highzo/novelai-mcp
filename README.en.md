@@ -13,7 +13,7 @@ Live site: **https://story.highzo.top** — free to write, free to read, no cont
 | --- | --- |
 | [`SKILL.md`](./SKILL.md) | Main Agent Skill (frontmatter + workflows for writing, de-AI-style, multilingual). Written in Chinese; agents and readers can follow the tool names and rules as-is |
 | [`skills/geo-seo/SKILL.md`](./skills/geo-seo/SKILL.md) | GEO/SEO sub-skill: hreflang, sitemap, llms.txt, IndexNow, search-console verification |
-| [`mcp/server.mjs`](./mcp/server.mjs) | MCP server: Node ≥ 18, **zero dependencies**, stdio + optional HTTP bridge, 23 tools |
+| [`mcp/server.mjs`](./mcp/server.mjs) | MCP server: Node ≥ 18, **zero dependencies**, stdio + optional HTTP bridge, 31 tools |
 | [`references/`](./references) | Long-form methodology: chapter skeleton, expansion, hooks, dialogue, characters, plot structure (MIT-sourced, see `SOURCES.md`) |
 | [`docs/GEO-SEO.en.md`](./docs/GEO-SEO.en.md) | Full GEO/SEO playbook (English) |
 | [`docs/LANGUAGES.md`](./docs/LANGUAGES.md) | How the 8-language system works, and how to add a language |
@@ -56,7 +56,7 @@ Optional HTTP bridge: `node mcp/server.mjs --http 3030` → `POST http://127.0.0
 
 ---
 
-## The 23 MCP tools
+## The 31 MCP tools
 
 | Tool | Purpose | Login |
 | --- | --- | --- |
@@ -83,6 +83,14 @@ Optional HTTP bridge: `node mcp/server.mjs --http 3030` → `POST http://127.0.0
 | `create_chapter` | Add a chapter to your own book; idempotent on identical title+body | yes |
 | `translate_book` | Translate into `en/ja/es/de/fr/pt/ru`; translations are stored separately | yes |
 | `publish_book` | Publish / unpublish your own book (idempotent; no admin powers) | yes |
+| `get_collections` | Five bookstore collections with live counts (open / classics / original / short / jokes) | no |
+| `list_stories` | Browse classic & short stories (`collection / type / country / age / q / mode=compact`) | no |
+| `get_story` | Full story text, paragraphs, moral, origin, license, reading duration | no |
+| `random_story` | Random story for bots to tell (`type / collection / durationMax / exclude`) | no |
+| `list_jokes` | Browse jokes (`type / q / age / mode=compact`) | no |
+| `random_joke` | Random joke for bots to tell (`type / exclude`) | no |
+| `search_web` | Web search (real fetch + AI summary of real sources, attribution & license, no full-text copying) | no |
+| `knowledge_query` | Cross-collection knowledge query across novels / stories / jokes, optional sources | no |
 
 Details and response samples: [`mcp/README.md`](./mcp/README.md) · raw endpoints: [`docs/API.md`](./docs/API.md).
 

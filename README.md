@@ -13,7 +13,7 @@
 | --- | --- |
 | [`SKILL.md`](./SKILL.md) | **主 Skill**（Agent Skills 格式，带 frontmatter）。写小说 / 去 AI 味 / 多语言的完整工作流 |
 | [`skills/geo-seo/SKILL.md`](./skills/geo-seo/SKILL.md) | **GEO/SEO 子 Skill**：多语言、hreflang、sitemap、llms.txt、IndexNow、站长验证 |
-| [`mcp/server.mjs`](./mcp/server.mjs) | **MCP 服务器**：零依赖（Node ≥ 18 原生 `fetch`），stdio + 可选 HTTP，23 个工具 |
+| [`mcp/server.mjs`](./mcp/server.mjs) | **MCP 服务器**：零依赖（Node ≥ 18 原生 `fetch`），stdio + 可选 HTTP，31 个工具 |
 | [`references/`](./references) | 长篇写作方法论：一章骨架、凑字六加法、章末钩子十三式、对话四层、人物档案、长篇结构（MIT 来源，见 `SOURCES.md`） |
 | [`docs/GEO-SEO.md`](./docs/GEO-SEO.md) | GEO/SEO 完整做法（中文）：IP 判语言、SSR、hreflang、sitemap、llms.txt、验证文件、IndexNow |
 | [`docs/GEO-SEO.en.md`](./docs/GEO-SEO.en.md) | 同上，英文 |
@@ -72,7 +72,7 @@ node mcp/server.mjs --http 3030      # POST http://127.0.0.1:3030/mcp (JSON-RPC 
 
 ---
 
-## MCP 工具一览（23 个）
+## MCP 工具一览（31 个）
 
 | 工具 | 作用 | 需登录 |
 | --- | --- | --- |
@@ -99,6 +99,14 @@ node mcp/server.mjs --http 3030      # POST http://127.0.0.1:3030/mcp (JSON-RPC 
 | `create_chapter` | 给自己的书新增章节；相同标题+正文重复提交幂等跳过 | 是 |
 | `translate_book` | 翻译成 `en/ja/es/de/fr/pt/ru`，译文独立存放不覆盖原著 | 是 |
 | `publish_book` | 发布到书城 / 撤回草稿（幂等；不含任何管理员能力） | 是 |
+| `get_collections` | 书城五大栏目与实时数量（开放小说 / 经典故事 / 原创小说 / 短故事 / 笑话） | 否 |
+| `list_stories` | 浏览经典故事与短故事：`collection / type / country / age / q / mode=compact` | 否 |
+| `get_story` | 单篇故事全文、分段、寓意、出处、版权、朗读时长 | 否 |
+| `random_story` | 机器人随机讲故事：`type / collection / durationMax / exclude` | 否 |
+| `list_jokes` | 浏览笑话库：`type / q / age / mode=compact` | 否 |
+| `random_joke` | 机器人随机讲笑话：`type / exclude` | 否 |
+| `search_web` | 全网搜索（真实抓取 + AI 基于真实来源归纳，标注来源与版权，不复制全文） | 否 |
+| `knowledge_query` | 故事知识库问答：跨小说 / 故事 / 笑话检索，可附来源 | 否 |
 
 每个工具的参数与返回示例见 [`mcp/README.md`](./mcp/README.md)；底层接口见 [`docs/API.md`](./docs/API.md)。
 
